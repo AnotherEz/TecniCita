@@ -1,0 +1,141 @@
+[
+  {
+    "id": "s01",
+    "tipo": "titulo",
+    "titulo": "TecniCita",
+    "subtitulo": "Prototipo móvil offline para gestión de citas y servicios técnicos",
+    "bullets": [
+      "Fernandez Flores Edinson Eduardo",
+      "Suyon Ramos Nancy Yanet",
+      "Madrid Guerrero Marco Javier",
+      "Castillo Garcia Eduardo Francisco"
+    ],
+    "texto": "Hola, somos el equipo de desarrollo de TecniCita: Edinson Fernandez, Nancy Suyon, Marco Madrid y Eduardo Castillo. Presentamos nuestro prototipo móvil offline para la gestión de citas y servicios técnicos."
+  },
+  {
+    "id": "s02",
+    "tipo": "texto",
+    "titulo": "La idea",
+    "bullets": [
+      "Clientes y técnicos independientes",
+      "Electricidad, gasfitería y reparación de PC",
+      "Hecha en Flutter",
+      "Funciona sin internet"
+    ],
+    "texto": "TecniCita conecta a clientes con técnicos independientes de electricidad, gasfitería y reparación de computadoras. Está hecha en Flutter y funciona sin internet, porque guarda todo en el propio dispositivo."
+  },
+  {
+    "id": "s03",
+    "tipo": "capas",
+    "titulo": "Arquitectura en capas",
+    "bullets": [
+      "Modelos",
+      "Datos · SQLite",
+      "Servicios · preferencias y GPS",
+      "Proveedores · Provider",
+      "Pantallas y widgets"
+    ],
+    "texto": "La arquitectura está separada en capas: modelos, datos con SQLite, servicios, proveedores de estado con Provider, y finalmente las pantallas y los widgets reutilizables. Así la lógica queda fuera de la interfaz."
+  },
+  {
+    "id": "s04",
+    "tipo": "telefono",
+    "titulo": "Roles y sesión",
+    "bullets": [
+      "Cliente o Técnico",
+      "Sesión en SharedPreferences",
+      "No pide entrar de nuevo"
+    ],
+    "texto": "Al abrir la app, elegimos si entramos como cliente o como técnico. La sesión se guarda en preferencias compartidas, así que no vuelve a pedirla al reabrir."
+  },
+  {
+    "id": "s05",
+    "tipo": "telefono",
+    "titulo": "Inicio y técnicos cercanos",
+    "bullets": [
+      "Resumen de citas",
+      "Distancia con GPS",
+      "Filtro por servicio"
+    ],
+    "texto": "En el inicio vemos el resumen de nuestras citas y los técnicos cercanos. Con el GPS se calcula la distancia a cada uno, y se pueden filtrar por servicio."
+  },
+  {
+    "id": "s06",
+    "tipo": "telefono",
+    "titulo": "Agendar una cita",
+    "bullets": [
+      "El técnico viaja como parámetro de ruta",
+      "Validación de campos",
+      "Se guarda en SQLite"
+    ],
+    "texto": "Al tocar un técnico, su identificador viaja como parámetro a la pantalla del formulario. Si faltan datos, la app valida y muestra los errores. Cuando todo está correcto, la cita se guarda en la base de datos SQLite."
+  },
+  {
+    "id": "s07",
+    "tipo": "telefono",
+    "titulo": "Lista y calendario",
+    "bullets": [
+      "Búsqueda",
+      "Filtro por estado",
+      "Calendario semanal"
+    ],
+    "texto": "En la lista de citas podemos buscar, filtrar por estado y usar el calendario semanal, que marca los días con citas."
+  },
+  {
+    "id": "s08",
+    "tipo": "telefono",
+    "titulo": "CRUD completo",
+    "bullets": [
+      "Crear",
+      "Leer",
+      "Actualizar",
+      "Eliminar"
+    ],
+    "texto": "En el detalle podemos editar una cita pendiente, cancelarla o eliminarla. Con eso se completan las cuatro operaciones del CRUD: crear, leer, actualizar y eliminar."
+  },
+  {
+    "id": "s09",
+    "tipo": "telefono",
+    "titulo": "Modo oscuro y ciclo de vida",
+    "bullets": [
+      "Modo oscuro guardado",
+      "Borrador al pasar a segundo plano",
+      "WidgetsBindingObserver"
+    ],
+    "texto": "En ajustes activamos el modo oscuro, que también se guarda en preferencias. Además, si la app pasa a segundo plano mientras llenamos un formulario, el borrador se guarda y se recupera al volver."
+  },
+  {
+    "id": "s10",
+    "tipo": "telefono",
+    "titulo": "Vista del técnico",
+    "bullets": [
+      "Solo sus citas asignadas",
+      "Confirmar o rechazar",
+      "Marcar como completada"
+    ],
+    "texto": "Si entramos como técnico, vemos solo las citas asignadas a nuestro perfil, y podemos confirmarlas, rechazarlas o marcarlas como completadas."
+  },
+  {
+    "id": "s11",
+    "tipo": "telefono",
+    "titulo": "Persistencia",
+    "bullets": [
+      "Cerramos la app por completo",
+      "La abrimos otra vez",
+      "Sesión, tema y citas siguen ahí"
+    ],
+    "texto": "Para probar la persistencia cerramos la app por completo y la abrimos de nuevo: la sesión, el tema y las citas siguen ahí."
+  },
+  {
+    "id": "s12",
+    "tipo": "cierre",
+    "titulo": "Alcances y límites",
+    "bullets": [
+      "Sin servidor: no sincroniza entre teléfonos",
+      "Inicio de sesión local",
+      "Técnicos de ejemplo",
+      "Gracias por su atención"
+    ],
+    "texto": "Como límites, es un prototipo sin servidor: no sincroniza entre teléfonos, el inicio de sesión es local y los técnicos son datos de ejemplo. Gracias por su atención."
+  }
+]

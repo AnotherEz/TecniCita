@@ -1,0 +1,27 @@
+{
+  "s04": {
+    "archivo": "flujo1.mp4",
+    "inicio": 1.5,
+    "fin": 20.47
+  },
+  "s05": {
+    "archivo": "flujo1.mp4",
+    "inicio": 20.47,
+    "fin": 32.57
+  },
+  "s06": {
+    "archivo": "flujo1.mp4",
+    "inicio": 32.57,
+    "fin": 85.94
+  },
+  "s07": {
+    "archivo": "flujo1.mp4",
+    "inicio": 85.94,
+    "fin": 111.36
+  },
+  "s08": {
+    "archivo": "flujo1.mp4",
+    "inicio": 111.36,
+    "fin": 153.74
+  }
+}
