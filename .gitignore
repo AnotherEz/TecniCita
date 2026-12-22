@@ -55,3 +55,7 @@ app.*.map.json
 # Salida de compilación de Android
 /android/build/
 /android/app/*.jks
+
+# APK de depuración (se genera al compilar; el APK final va en entrega/ y en Releases)
+/app-debug.apk
+/app-*.apk

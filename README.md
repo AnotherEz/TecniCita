@@ -13,7 +13,21 @@
 | Madrid Guerrero, Marco Javier |
 | Castillo Garcia, Eduardo Francisco |
 
-🎥 Video: _(enlace de YouTube)_ · 📦 APK: _(sección Releases de este repositorio)_
+🎥 Video: _(pendiente: enlace de YouTube)_ · 📦 APK firmado: [`entrega/TecniCita.apk`](entrega/TecniCita.apk)
+
+---
+
+## Capturas de la app
+
+<p align="center">
+  <img src="capturas/01-login.jpg" width="230" alt="Inicio de sesión y registro">
+  &nbsp;
+  <img src="capturas/02-nueva-cita.jpg" width="230" alt="Nueva cita con GPS y foto">
+  &nbsp;
+  <img src="capturas/03-mis-citas.jpg" width="230" alt="Mis citas">
+</p>
+<p align="center"><em>Inicio de sesión · Nueva cita (ubicación GPS fijada y foto) · Mis citas.
+Capturadas en un Samsung Galaxy S23.</em></p>
 
 ---
 
@@ -141,7 +155,7 @@ usa la firma de depuración.
 
 ### Pruebas
 ```bash
-flutter test      # 22 pruebas: cola offline, sincronización, conflictos, notificaciones y modelos
+flutter test      # 30 pruebas: cola offline, sincronización, conflictos, notificaciones, errores de login y modelos
 flutter analyze
 ```
 
@@ -152,16 +166,24 @@ lib/            código de la app (capas descritas arriba)
 test/           pruebas unitarias y de sincronización (con un servidor falso en memoria)
 supabase/       schema.sql (tablas, RLS, triggers, Realtime, Storage) y seed_demo.sql
 docs/           guía de Supabase y guion del video
+capturas/       imágenes de la app usadas en este README
+entrega/        APK firmado listo para instalar
+video/          material para generar el video de sustentación
 android/        proyecto Android
 ```
 
 ## 7. Pruebas
 
-- **Automáticas (22, pasan):** reglas de fusión de la cola, envío con y sin conexión, subida de foto antes de crear
-  la cita, choque de horarios entre dos clientes, confirmación de un técnico que llega al cliente con notificación,
-  borrados hechos en otro dispositivo, rechazo permanente del servidor y serialización de modelos. Usan un servidor
-  falso en memoria que imita las reglas de Supabase.
-- **Instalación:** el APK firmado se instala y abre en un emulador Android 15.
+- **Automáticas (30, pasan con `flutter test`):** reglas de fusión de la cola, envío con y sin conexión, subida de
+  foto antes de crear la cita, la cita se reserva aunque el servidor rechace la foto, choque de horarios entre dos
+  clientes, envío inmediato al volver la red, confirmación de un técnico que llega al cliente con notificación,
+  borrados hechos en otro dispositivo, rechazo permanente del servidor, traducción de errores de autenticación y
+  serialización de modelos. Usan un servidor falso en memoria que imita las reglas de Supabase.
+- **Servidor real (Supabase):** 24 verificaciones de reglas con dos cuentas (reserva, choque de horario, permisos por
+  rol, contador de trabajos, reseñas, subida de fotos y bloqueo de carpetas ajenas).
+- **Dispositivo físico (Samsung Galaxy S23, Android):** inicio de sesión, ubicación por GPS, cámara real, cita con foto
+  que llega a Supabase y que el técnico ve en su cuenta, y cita creada en modo avión que queda guardada en el teléfono
+  con el aviso de cambios pendientes.
 - **Guion de prueba manual con dos dispositivos** (para el video): ver [`docs/SUPABASE.md`](docs/SUPABASE.md),
   sección "Probar la sincronización entre dispositivos".
 
