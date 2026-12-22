@@ -9,7 +9,7 @@
 | Integrantes |
 |---|
 | Fernandez Flores, Edinson Eduardo |
-| Suyon Ramos, Nancy Yanet |
+| Sullon Ramos, Nancy Yanet |
 | Madrid Guerrero, Marco Javier |
 | Castillo Garcia, Eduardo Francisco |
 
