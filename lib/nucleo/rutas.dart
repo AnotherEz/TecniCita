@@ -8,6 +8,7 @@ import '../pantallas/pantalla_detalle.dart';
 import '../pantallas/pantalla_formulario.dart';
 import '../pantallas/pantalla_inicio.dart';
 import '../pantallas/pantalla_login.dart';
+import '../pantallas/pantalla_perfil.dart';
 import '../proveedores/sesion_proveedor.dart';
 
 class Rutas {
@@ -87,6 +88,11 @@ class Rutas {
             final id = estado.pathParameters['id']!;
             return PantallaFormulario(citaId: id);
           },
+        ),
+        GoRoute(
+          path: '/perfil',
+          parentNavigatorKey: _claveRaiz,
+          builder: (context, estado) => const PantallaPerfil(),
         ),
       ],
     );
