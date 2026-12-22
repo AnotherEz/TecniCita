@@ -57,7 +57,7 @@ class _PantallaCitasState extends State<PantallaCitas> {
     if (confirmado != true) {
       return;
     }
-    await citas.eliminar(cita.id!);
+    await citas.eliminar(cita.id);
     mensajero.showSnackBar(const SnackBar(content: Text('Cita eliminada')));
   }
 

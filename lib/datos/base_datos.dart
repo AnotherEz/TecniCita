@@ -1,9 +1,8 @@
 import 'package:path/path.dart' as ruta;
 import 'package:sqflite/sqflite.dart';
 
-import '../modelos/tecnico.dart';
-import '../modelos/tipos.dart';
-
+/// Base de datos local (SQLite): caché de lo que hay en Supabase más la cola
+/// de cambios hechos sin conexión que aún no se enviaron.
 class BaseDatos {
   BaseDatos._();
 
@@ -11,6 +10,7 @@ class BaseDatos {
 
   static const String tablaCitas = 'citas';
   static const String tablaTecnicos = 'tecnicos';
+  static const String tablaCola = 'cola_sync';
 
   Future<Database>? _apertura;
 
@@ -23,134 +23,90 @@ class BaseDatos {
     }
   }
 
+  /// Cierra la conexión (se usa al cerrar sesión o en las pruebas).
+  Future<void> cerrar() async {
+    final apertura = _apertura;
+    _apertura = null;
+    if (apertura != null) {
+      await (await apertura).close();
+    }
+  }
+
   Future<Database> _abrir() async {
     final carpeta = await getDatabasesPath();
     final archivo = ruta.join(carpeta, 'tecnicita.db');
+    return abrirEn(archivo);
+  }
+
+  /// Abre (o crea) la base en [archivo]. Las pruebas pasan `inMemoryDatabasePath`.
+  static Future<Database> abrirEn(String archivo) {
     return openDatabase(
       archivo,
-      version: 1,
+      version: 2,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
-      onCreate: _crearTablas,
+      onCreate: (db, version) => crearTablas(db),
+      onUpgrade: (db, anterior, nueva) async {
+        // La versión 1 era un prototipo sin servidor: sus datos no se migran.
+        await db.execute('DROP TABLE IF EXISTS $tablaCola');
+        await db.execute('DROP TABLE IF EXISTS $tablaCitas');
+        await db.execute('DROP TABLE IF EXISTS $tablaTecnicos');
+        await crearTablas(db);
+      },
     );
   }
 
-  Future<void> _crearTablas(Database db, int version) async {
+  static Future<void> crearTablas(Database db) async {
     await db.execute('''
       CREATE TABLE $tablaTecnicos (
-        id INTEGER PRIMARY KEY,
+        id TEXT PRIMARY KEY,
         nombre TEXT NOT NULL,
-        servicio INTEGER NOT NULL,
+        servicio TEXT NOT NULL,
+        descripcion TEXT NOT NULL DEFAULT '',
         latitud REAL NOT NULL,
         longitud REAL NOT NULL,
         calificacion REAL NOT NULL,
+        resenas INTEGER NOT NULL DEFAULT 0,
         trabajos INTEGER NOT NULL,
-        telefono TEXT NOT NULL
+        telefono TEXT NOT NULL DEFAULT ''
       )
     ''');
     await db.execute('''
       CREATE TABLE $tablaCitas (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id TEXT PRIMARY KEY,
+        cliente_id TEXT NOT NULL,
         cliente_nombre TEXT NOT NULL,
-        tecnico_id INTEGER NOT NULL,
-        servicio INTEGER NOT NULL,
+        tecnico_id TEXT NOT NULL,
+        servicio TEXT NOT NULL,
         descripcion TEXT NOT NULL,
         fecha_hora INTEGER NOT NULL,
-        estado INTEGER NOT NULL,
+        estado TEXT NOT NULL,
         foto_ruta TEXT,
+        foto_url TEXT,
         latitud REAL NOT NULL,
         longitud REAL NOT NULL,
         direccion TEXT NOT NULL,
-        FOREIGN KEY (tecnico_id) REFERENCES $tablaTecnicos (id)
+        actualizada_en INTEGER NOT NULL,
+        pendiente INTEGER NOT NULL DEFAULT 0
       )
     ''');
     await db.execute(
-      'CREATE INDEX idx_citas_cliente ON $tablaCitas (cliente_nombre)',
+      'CREATE INDEX idx_citas_cliente ON $tablaCitas (cliente_id)',
     );
     await db.execute(
       'CREATE INDEX idx_citas_tecnico ON $tablaCitas (tecnico_id)',
     );
-    await _sembrarTecnicos(db);
-  }
-
-  Future<void> _sembrarTecnicos(Database db) async {
-    const tecnicos = [
-      Tecnico(
-        id: 1,
-        nombre: 'Carlos Ramírez',
-        servicio: TipoServicio.electricidad,
-        latitud: -5.1890,
-        longitud: -80.6250,
-        calificacion: 4.8,
-        trabajos: 124,
-        telefono: '987 111 222',
-      ),
-      Tecnico(
-        id: 2,
-        nombre: 'Luis Chávez',
-        servicio: TipoServicio.electricidad,
-        latitud: -5.2050,
-        longitud: -80.6400,
-        calificacion: 4.5,
-        trabajos: 87,
-        telefono: '987 333 444',
-      ),
-      Tecnico(
-        id: 3,
-        nombre: 'Marco Salazar',
-        servicio: TipoServicio.gasfiteria,
-        latitud: -5.1800,
-        longitud: -80.6500,
-        calificacion: 4.7,
-        trabajos: 142,
-        telefono: '987 555 666',
-      ),
-      Tecnico(
-        id: 4,
-        nombre: 'Jorge Peña',
-        servicio: TipoServicio.gasfiteria,
-        latitud: -5.2150,
-        longitud: -80.6150,
-        calificacion: 4.3,
-        trabajos: 63,
-        telefono: '987 777 888',
-      ),
-      Tecnico(
-        id: 5,
-        nombre: 'Andrea Neyra',
-        servicio: TipoServicio.computo,
-        latitud: -5.1990,
-        longitud: -80.6300,
-        calificacion: 4.9,
-        trabajos: 203,
-        telefono: '987 999 000',
-      ),
-      Tecnico(
-        id: 6,
-        nombre: 'Diego Calle',
-        servicio: TipoServicio.computo,
-        latitud: -5.1700,
-        longitud: -80.6200,
-        calificacion: 4.4,
-        trabajos: 51,
-        telefono: '987 121 212',
-      ),
-      Tecnico(
-        id: 7,
-        nombre: 'Rosa Távara',
-        servicio: TipoServicio.electricidad,
-        latitud: -5.2000,
-        longitud: -80.6050,
-        calificacion: 4.6,
-        trabajos: 98,
-        telefono: '987 343 434',
-      ),
-    ];
-    final lote = db.batch();
-    for (final tecnico in tecnicos) {
-      lote.insert(tablaTecnicos, tecnico.aMapa());
-    }
-    await lote.commit(noResult: true);
+    // Una sola entrada por cita: si se edita varias veces sin conexión se
+    // fusionan en una sola operación (ver RepositorioCola.encolar).
+    await db.execute('''
+      CREATE TABLE $tablaCola (
+        cita_id TEXT PRIMARY KEY,
+        accion TEXT NOT NULL,
+        intentos INTEGER NOT NULL DEFAULT 0,
+        ultimo_error TEXT,
+        creada_en INTEGER NOT NULL
+      )
+    ''');
   }
 }

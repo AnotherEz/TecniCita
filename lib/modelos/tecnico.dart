@@ -1,12 +1,14 @@
 import 'tipos.dart';
 
 class Tecnico {
-  final int id;
+  final String id;
   final String nombre;
   final TipoServicio servicio;
+  final String descripcion;
   final double latitud;
   final double longitud;
   final double calificacion;
+  final int resenas;
   final int trabajos;
   final String telefono;
 
@@ -14,21 +16,28 @@ class Tecnico {
     required this.id,
     required this.nombre,
     required this.servicio,
+    this.descripcion = '',
     required this.latitud,
     required this.longitud,
     required this.calificacion,
+    this.resenas = 0,
     required this.trabajos,
     required this.telefono,
   });
 
+  bool get esNuevo => resenas == 0;
+
+  /// Fila de la tabla local `tecnicos` (SQLite).
   Map<String, Object?> aMapa() {
     return {
       'id': id,
       'nombre': nombre,
-      'servicio': servicio.index,
+      'servicio': servicio.name,
+      'descripcion': descripcion,
       'latitud': latitud,
       'longitud': longitud,
       'calificacion': calificacion,
+      'resenas': resenas,
       'trabajos': trabajos,
       'telefono': telefono,
     };
@@ -36,15 +45,22 @@ class Tecnico {
 
   factory Tecnico.desdeMapa(Map<String, Object?> mapa) {
     return Tecnico(
-      id: mapa['id'] as int,
+      id: mapa['id'] as String,
       nombre: mapa['nombre'] as String,
-      servicio: TipoServicio.values[mapa['servicio'] as int],
+      servicio: servicioDesdeClave(mapa['servicio'] as String?),
+      descripcion: (mapa['descripcion'] as String?) ?? '',
       latitud: (mapa['latitud'] as num).toDouble(),
       longitud: (mapa['longitud'] as num).toDouble(),
       calificacion: (mapa['calificacion'] as num).toDouble(),
-      trabajos: mapa['trabajos'] as int,
-      telefono: mapa['telefono'] as String,
+      resenas: (mapa['resenas'] as num?)?.toInt() ?? 0,
+      trabajos: (mapa['trabajos'] as num).toInt(),
+      telefono: (mapa['telefono'] as String?) ?? '',
     );
+  }
+
+  /// Respuesta JSON de PostgREST (misma forma que la fila local).
+  factory Tecnico.desdeJson(Map<String, dynamic> json) {
+    return Tecnico.desdeMapa(Map<String, Object?>.from(json));
   }
 }
 

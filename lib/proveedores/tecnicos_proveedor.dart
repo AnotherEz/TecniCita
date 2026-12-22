@@ -4,10 +4,16 @@ import '../datos/repositorio_tecnicos.dart';
 import '../modelos/tecnico.dart';
 import '../modelos/tipos.dart';
 import '../servicios/distancia.dart';
+import '../servicios/sincronizador.dart';
 import '../servicios/ubicacion.dart';
 
 class TecnicosProveedor extends ChangeNotifier {
-  final RepositorioTecnicos _repositorio = const RepositorioTecnicos();
+  TecnicosProveedor(this._repositorio, this._sincronizador) {
+    _sincronizador.version.addListener(cargar);
+  }
+
+  final RepositorioTecnicos _repositorio;
+  final Sincronizador _sincronizador;
   final ServicioUbicacion _servicioUbicacion = const ServicioUbicacion();
 
   List<Tecnico> _tecnicos = [];
@@ -19,11 +25,26 @@ class TecnicosProveedor extends ChangeNotifier {
   bool get cargando => _cargando;
 
   Future<void> cargar() async {
-    _cargando = true;
+    _cargando = _tecnicos.isEmpty;
     notifyListeners();
-    _tecnicos = await _repositorio.listar();
+    try {
+      _tecnicos = await _repositorio.listar();
+    } catch (_) {
+      // Se conserva lo que ya se mostraba.
+    }
     _cargando = false;
     notifyListeners();
+  }
+
+  void vaciarLocal() {
+    _tecnicos = [];
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _sincronizador.version.removeListener(cargar);
+    super.dispose();
   }
 
   Future<void> actualizarUbicacion() async {
@@ -31,7 +52,7 @@ class TecnicosProveedor extends ChangeNotifier {
     notifyListeners();
   }
 
-  Tecnico? buscarPorId(int id) {
+  Tecnico? buscarPorId(String id) {
     for (final tecnico in _tecnicos) {
       if (tecnico.id == id) {
         return tecnico;

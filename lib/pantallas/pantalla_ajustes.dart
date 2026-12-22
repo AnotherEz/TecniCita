@@ -6,7 +6,9 @@ import '../nucleo/formato.dart';
 import '../nucleo/responsivo.dart';
 import '../proveedores/borrador_proveedor.dart';
 import '../proveedores/sesion_proveedor.dart';
+import '../proveedores/tecnicos_proveedor.dart';
 import '../proveedores/tema_proveedor.dart';
+import '../servicios/sincronizador.dart';
 import '../widgets/tarjeta_equipo.dart';
 
 class PantallaAjustes extends StatelessWidget {
@@ -14,12 +16,23 @@ class PantallaAjustes extends StatelessWidget {
 
   Future<void> _cerrarSesion(BuildContext context) async {
     final sesion = context.read<SesionProveedor>();
+    final sync = context.read<Sincronizador>();
+    // Antes de salir se intenta enviar lo pendiente para no perderlo.
+    await sync.sincronizar();
+    if (!context.mounted) {
+      return;
+    }
+    final pendientes = sync.pendientes;
     final confirmado = await showDialog<bool>(
       context: context,
       builder: (contexto) => AlertDialog(
         title: const Text('¿Cerrar sesión?'),
-        content: const Text(
-          'Tus citas seguirán guardadas en este dispositivo.',
+        content: Text(
+          pendientes > 0
+              ? 'Tienes $pendientes cambio(s) que aún no se enviaron por falta de '
+                    'conexión. Si cierras sesión ahora se perderán.'
+              : 'Tus citas están a salvo en tu cuenta. Volverán a aparecer '
+                    'cuando inicies sesión.',
         ),
         actions: [
           TextButton(
@@ -39,11 +52,60 @@ class PantallaAjustes extends StatelessWidget {
     }
   }
 
+  Future<void> _actualizarUbicacion(BuildContext context) async {
+    final tecnicos = context.read<TecnicosProveedor>();
+    final sync = context.read<Sincronizador>();
+    final mensajero = ScaffoldMessenger.of(context);
+    await tecnicos.actualizarUbicacion();
+    final posicion = tecnicos.posicion;
+    if (!posicion.esReal) {
+      mensajero.showSnackBar(
+        const SnackBar(
+          content: Text('No pudimos obtener tu ubicación. Activa el GPS.'),
+        ),
+      );
+      return;
+    }
+    try {
+      await sync.actualizarUbicacionTecnico(
+        posicion.latitud,
+        posicion.longitud,
+      );
+      mensajero.showSnackBar(
+        const SnackBar(
+          content: Text('Ubicación actualizada para tus clientes'),
+        ),
+      );
+    } catch (_) {
+      mensajero.showSnackBar(
+        const SnackBar(
+          content: Text('Necesitas conexión para actualizar tu ubicación'),
+        ),
+      );
+    }
+  }
+
+  String _textoSync(Sincronizador sync) {
+    switch (sync.estado) {
+      case EstadoSync.sincronizando:
+        return 'Sincronizando…';
+      case EstadoSync.sinConexion:
+        return 'Sin conexión · ${sync.pendientes} cambio(s) por enviar';
+      case EstadoSync.error:
+        return 'Error: ${sync.ultimoError ?? 'intenta de nuevo'}';
+      case EstadoSync.sincronizado:
+        final ultima = sync.ultimaSync;
+        final cuando = ultima == null ? 'aún no' : Formato.fechaHora(ultima);
+        return 'Al día · última sincronización: $cuando';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final usuario = context.watch<SesionProveedor>().usuario;
     final tema = context.watch<TemaProveedor>();
     final ciclo = context.watch<BorradorProveedor>();
+    final sync = context.watch<Sincronizador>();
     final esquema = Theme.of(context).colorScheme;
     final texto = Theme.of(context).textTheme;
     final margen = Responsivo.margenHorizontal(context);
@@ -76,7 +138,7 @@ class PantallaAjustes extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                subtitle: Text(usuario.rol.etiqueta),
+                subtitle: Text('${usuario.rol.etiqueta} · ${usuario.correo}'),
               ),
             ),
             const SizedBox(height: 16),
@@ -105,17 +167,41 @@ class PantallaAjustes extends StatelessWidget {
                     subtitle: Text(_textoCiclo(ciclo)),
                   ),
                   const Divider(height: 1),
-                  const ListTile(
-                    contentPadding: EdgeInsets.symmetric(
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 4,
                     ),
-                    leading: Icon(Icons.cloud_off_rounded),
-                    title: Text('Funciona sin internet'),
-                    subtitle: Text(
-                      'Citas en SQLite y ajustes en preferencias locales',
+                    leading: sync.sincronizando
+                        ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(strokeWidth: 2.5),
+                          )
+                        : const Icon(Icons.cloud_sync_outlined),
+                    title: const Text('Sincronización'),
+                    subtitle: Text(_textoSync(sync)),
+                    trailing: IconButton(
+                      tooltip: 'Sincronizar ahora',
+                      onPressed: sync.sincronizando ? null : sync.sincronizar,
+                      icon: const Icon(Icons.refresh_rounded),
                     ),
                   ),
+                  if (usuario.esTecnico) ...[
+                    const Divider(height: 1),
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 4,
+                      ),
+                      leading: const Icon(Icons.my_location_rounded),
+                      title: const Text('Actualizar mi ubicación'),
+                      subtitle: const Text(
+                        'Los clientes te ven según donde trabajas ahora',
+                      ),
+                      onTap: () => _actualizarUbicacion(context),
+                    ),
+                  ],
                 ],
               ),
             ),

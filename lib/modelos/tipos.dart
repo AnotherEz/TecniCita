@@ -79,3 +79,27 @@ extension RolUsuarioTexto on RolUsuario {
     }
   }
 }
+
+TipoServicio servicioDesdeClave(String? clave) {
+  return TipoServicio.values.firstWhere(
+    (valor) => valor.name == clave,
+    orElse: () => TipoServicio.electricidad,
+  );
+}
+
+EstadoCita estadoDesdeClave(String? clave) {
+  return EstadoCita.values.firstWhere(
+    (valor) => valor.name == clave,
+    orElse: () => EstadoCita.pendiente,
+  );
+}
+
+RolUsuario rolDesdeClave(String? clave) {
+  return RolUsuario.values.firstWhere(
+    (valor) => valor.name == clave,
+    orElse: () => RolUsuario.cliente,
+  );
+}
+
+/// Estado de la sincronización con Supabase que ve el usuario.
+enum EstadoSync { sincronizado, sincronizando, sinConexion, error }

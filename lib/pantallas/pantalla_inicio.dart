@@ -10,8 +10,10 @@ import '../nucleo/responsivo.dart';
 import '../proveedores/citas_proveedor.dart';
 import '../proveedores/sesion_proveedor.dart';
 import '../proveedores/tecnicos_proveedor.dart';
+import '../servicios/sincronizador.dart';
 import '../widgets/aparicion_escalonada.dart';
 import '../widgets/estado_vacio.dart';
+import '../widgets/mapa_tecnicos.dart';
 import '../widgets/presionable.dart';
 import '../widgets/tarjeta_cita.dart';
 import '../widgets/tarjeta_tecnico.dart';
@@ -25,6 +27,7 @@ class PantallaInicio extends StatefulWidget {
 
 class _PantallaInicioState extends State<PantallaInicio> {
   TipoServicio? _servicio;
+  bool _verMapa = false;
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +46,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
         child: ContenidoCentrado(
           child: RefreshIndicator(
             onRefresh: () async {
-              await citas.cargar();
+              await context.read<Sincronizador>().sincronizar();
               await tecnicos.actualizarUbicacion();
             },
             child: CustomScrollView(
@@ -124,31 +127,72 @@ class _PantallaInicioState extends State<PantallaInicio> {
                     ),
                   ),
                   SliverPadding(
-                    padding: EdgeInsets.fromLTRB(margen, 8, margen, 120),
-                    sliver: SliverGrid.builder(
-                      gridDelegate:
-                          const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 420,
-                            mainAxisExtent: 104,
-                            mainAxisSpacing: 12,
-                            crossAxisSpacing: 12,
-                          ),
-                      itemCount: cercanos.length,
-                      itemBuilder: (context, indice) {
-                        final cercano = cercanos[indice];
-                        return AparicionEscalonada(
-                          indice: indice,
-                          child: TarjetaTecnico(
-                            cercano: cercano,
-                            esElMasCercano: indice == 0,
-                            alAgendar: () => context.push(
-                              '/citas/nueva?tecnico=${cercano.tecnico.id}',
+                    padding: EdgeInsets.fromLTRB(margen, 4, margen, 4),
+                    sliver: SliverToBoxAdapter(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: SegmentedButton<bool>(
+                          showSelectedIcon: false,
+                          segments: const [
+                            ButtonSegment(
+                              value: false,
+                              icon: Icon(Icons.view_list_rounded),
+                              label: Text('Lista'),
                             ),
-                          ),
-                        );
-                      },
+                            ButtonSegment(
+                              value: true,
+                              icon: Icon(Icons.map_rounded),
+                              label: Text('Mapa'),
+                            ),
+                          ],
+                          selected: {_verMapa},
+                          onSelectionChanged: (valor) =>
+                              setState(() => _verMapa = valor.first),
+                        ),
+                      ),
                     ),
                   ),
+                  if (_verMapa)
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(margen, 8, margen, 120),
+                      sliver: SliverToBoxAdapter(
+                        child: MapaTecnicos(
+                          cercanos: cercanos,
+                          latitud: tecnicos.posicion.latitud,
+                          longitud: tecnicos.posicion.longitud,
+                          alAgendar: (tecnico) => context.push(
+                            '/citas/nueva?tecnico=${tecnico.id}',
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(margen, 8, margen, 120),
+                      sliver: SliverGrid.builder(
+                        gridDelegate:
+                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: 420,
+                              mainAxisExtent: 104,
+                              mainAxisSpacing: 12,
+                              crossAxisSpacing: 12,
+                            ),
+                        itemCount: cercanos.length,
+                        itemBuilder: (context, indice) {
+                          final cercano = cercanos[indice];
+                          return AparicionEscalonada(
+                            indice: indice,
+                            child: TarjetaTecnico(
+                              cercano: cercano,
+                              esElMasCercano: indice == 0,
+                              alAgendar: () => context.push(
+                                '/citas/nueva?tecnico=${cercano.tecnico.id}',
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
                 ] else
                   const SliverToBoxAdapter(child: SizedBox(height: 120)),
               ],

@@ -1,66 +1,69 @@
-# TecniCita — guía para el video y la sustentación
+# TecniCita — guion del video documental (10 a 15 minutos)
 
-Duración objetivo: 5 minutos (máximo del PDF). Se graba con la app abierta en el teléfono.
+Requisitos del PDF: 1080p 16:9, audio limpio, público o no listado, y **cada integrante aparece, dice su nombre
+completo y explica la parte que desarrolló o probó**. Reparto sugerido entre los 4 integrantes marcado con ◆.
 
-## 1. Qué es
+## Descripción de YouTube (copiar y completar)
 
-App móvil Flutter para conectar clientes con técnicos independientes de la ciudad (electricidad, gasfitería y reparación de PC). Funciona sin internet: todo se guarda en el dispositivo.
+```
+Universidad Nacional de Piura — Facultad de Ingeniería Industrial — Escuela Profesional de Ingeniería Informática
+Asignatura: Tecnología y Desarrollo Móvil (Semestre 2026-II) — Docente: Ing. Henry Mitchell Taype Cruzado
+Grupo N.° ___ — Aplicación: TecniCita
+Integrantes:
+- Fernandez Flores, Edinson Eduardo
+- Suyon Ramos, Nancy Yanet
+- Madrid Guerrero, Marco Javier
+- Castillo Garcia, Eduardo Francisco
+Repositorio: https://github.com/AnotherEz/TecniCita
+APK (Releases): https://github.com/AnotherEz/TecniCita/releases
 
-## 2. Qué puede hacer
+00:00 Introducción
+01:00 Alcance y beneficios
+02:00 Arquitectura y stack
+03:30 Persistencia local, API y hardware
+06:00 Repositorio GitHub
+07:00 Demostración en vivo
+11:00 Pruebas, lecciones y mejoras
+12:30 Cierre
+```
 
-| Función | Cómo se ve |
-|---|---|
-| Entrar como **Cliente** o **Técnico** | Pantalla de login. La sesión se guarda y no pide entrar otra vez al reabrir. |
-| Ver técnicos cercanos | En Inicio, ordenados por distancia con el GPS. El más cercano lleva la etiqueta "Más cercano". Se filtran por servicio. |
-| Agendar una cita | Formulario con servicio, técnico, fecha y hora, dirección, descripción, foto y ubicación. |
-| Foto del desperfecto | Cámara o galería. La imagen se copia al almacenamiento de la app. |
-| Ver y buscar citas | Lista con búsqueda, filtro por estado y calendario por semana con marcas en los días con citas. |
-| Editar una cita | Solo mientras esté pendiente. |
-| Cancelar o eliminar una cita | Cancelar la deja en historial; eliminar la borra de la base de datos. |
-| Gestionar citas como técnico | Confirmar, rechazar y marcar como completada. |
-| Modo oscuro | Se guarda en preferencias y se mantiene al reabrir. |
-| Recuperar un borrador | Si sales del formulario o la app pasa a segundo plano, al volver recupera lo escrito. |
+## Bloques (los 7 que exige el PDF)
 
-## 3. Qué NO puede hacer (decirlo con honestidad en la sustentación)
+| # | Min | Qué mostrar | Responsable |
+|---|---|---|---|
+| 1 | 00:00–01:00 | Lámina UNP, nombre, integrantes. Problema: contratar un técnico depende del boca a boca. Usuarios: clientes y técnicos. Propuesta: cercanía + agenda sincronizada + funciona sin internet | ◆ 1 |
+| 2 | 01:00–02:00 | Mapa de funcionalidades (tabla del README §2), roles cliente/técnico, límites declarados (sin pagos ni chat) y beneficios | ◆ 2 |
+| 3 | 02:00–03:30 | Diagrama de arquitectura (README §3), Flutter + Provider + go_router, Supabase (Auth, Postgres con RLS, Realtime, Storage). Recorrer `lib/` en el IDE | ◆ 3 |
+| 4 | 03:30–06:00 | **Persistencia y offline:** `base_datos.dart`, `repositorio_cola.dart` (tabla de fusión) y `sincronizador.dart`. **API/JSON:** `fuente_remota.dart` y `cita.dart` (`aJsonCrear`, `desdeJson`). **Seguridad:** `schema.sql` (RLS, trigger de transiciones, restricción de horarios). **Hardware:** GPS (`ubicacion.dart`), cámara (`pantalla_formulario.dart`), notificaciones, permisos en tiempo de ejecución | ◆ 4 y ◆ 3 |
+| 5 | 06:00–07:00 | GitHub en vivo: URL visible, commits por integrante, ramas, README, Releases con el APK | ◆ 1 |
+| 6 | 07:00–11:00 | **Demo en dos teléfonos** (ver abajo) | ◆ 2 y ◆ 4 |
+| 7 | 11:00–12:30 | `flutter test` (22 pruebas en verde), dificultades superadas, conclusiones, hoja de ruta | ◆ todos |
 
-- **No tiene servidor ni sincronización.** Es un prototipo offline: las citas de un teléfono no aparecen en otro.
-- **El login es local y sin contraseña.** El cliente se identifica solo por su nombre. Dos clientes con el mismo nombre verían las mismas citas.
-- **Los 7 técnicos son datos de ejemplo** cargados al crear la base de datos. La app no permite registrar técnicos nuevos.
-- **No muestra un mapa.** Calcula la distancia con la fórmula de Haversine; si no hay GPS usa el centro de Piura como referencia.
-- **No evita que dos clientes reserven al mismo técnico a la misma hora.**
-- **No tiene pagos, chat ni notificaciones.**
-- **No corre en web.** SQLite se usa solo en Android.
+## Demo en vivo (bloque 6) — dos dispositivos, 4 minutos
 
-## 4. Cómo cumple el PDF (para responder preguntas del docente)
+Preparación: APK limpio en ambos (desinstalar versión anterior), Supabase con `seed_demo.sql`, permisos de
+ubicación, cámara y notificaciones concedidos.
 
-| Requisito | Dónde está |
-|---|---|
-| 3+ pantallas con parámetros | `lib/nucleo/rutas.dart`: login, inicio, citas, detalle, formulario y ajustes. Se pasa `/citas/:id` y `?tecnico=ID`. |
-| Ciclo de vida | `lib/app.dart` (`WidgetsBindingObserver`) y `lib/proveedores/borrador_proveedor.dart` guardan el borrador al pasar a segundo plano. Se ve en Ajustes. |
-| Árbol de widgets y reutilización | `lib/widgets/` (tarjetas, chips, estado vacío, animación escalonada). |
-| Gestión de estado | Provider con `ChangeNotifier` en `lib/proveedores/`. La lógica está separada de las pantallas. |
-| SharedPreferences | `lib/servicios/preferencias.dart`: sesión, modo oscuro, borrador y última pausa. |
-| SQLite con CRUD | `lib/datos/` con sqflite y `async/await`: crear, leer, actualizar y eliminar citas. |
-| Arquitectura modular | Capas `modelos`, `datos`, `servicios`, `proveedores`, `pantallas`, `widgets`. |
+1. **Registro y login.** Teléfono A: crear cuenta de *Cliente*. Teléfono B: iniciar sesión como `carlos@tecnicita.pe`
+   (técnico). Mostrar que la contraseña es obligatoria y los errores claros.
+2. **Técnicos cercanos.** En A: lista ordenada por distancia con GPS y alternar a **Mapa**; tocar un marcador.
+3. **Agendar con cámara.** En A: elegir a Carlos, fecha y hora, dirección, tomar una foto del desperfecto, guardar.
+   Mostrar las validaciones con el formulario vacío.
+4. **Sincronización.** En B: la solicitud aparece sola, con notificación y la foto. Confirmarla. En A: cambia a
+   *Confirmada* y llega la notificación.
+5. **Modo avión.** En A: activar modo avión → aparece la franja "Sin conexión". Crear otra cita y editar una: queda con
+   el icono de nube ("pendiente de sincronizar"). Desactivar el modo avión: la franja desaparece y la cita llega a B.
+6. **Conflicto de horario.** Crear otra cita con Carlos a la misma hora: el servidor la rechaza y la app lo explica.
+7. **Cierre del ciclo.** En B: marcar *Completada*. En A: calificar al técnico con estrellas. En Ajustes de A: ver el
+   estado de sincronización y la hora de la última.
 
-## 5. Guion de 5 minutos
+## Preguntas probables del docente (para que cada integrante se prepare)
 
-**0:00 – 0:30 · Presentación.** Nombre del proyecto, curso, tema 4 y los cuatro integrantes (están en la pantalla de login).
-
-**0:30 – 1:15 · Arquitectura.** Mostrar la estructura de carpetas. Explicar en una frase cada capa y que Provider separa la lógica de las pantallas.
-
-**1:15 – 2:00 · Roles e inicio.** Entrar como cliente. Mostrar el Home, el resumen de citas y los técnicos ordenados por distancia con el filtro por servicio.
-
-**2:00 – 3:15 · Crear una cita.** Tocar un técnico (así se pasa el parámetro a la ruta). Enviar el formulario vacío para mostrar las validaciones. Llenar fecha, dirección y descripción, tomar una foto y guardar.
-
-**3:15 – 4:00 · Lista y CRUD.** Ir a Citas: búsqueda, filtro por estado y calendario. Abrir el detalle, editar la cita y luego eliminar una.
-
-**4:00 – 4:30 · Técnico, modo oscuro y ciclo de vida.** Cerrar sesión y entrar como técnico: confirmar y completar una cita. Activar el modo oscuro. Empezar un formulario, mandar la app a segundo plano y volver para mostrar el borrador recuperado.
-
-**4:30 – 5:00 · Persistencia.** Cerrar la app por completo y abrirla: la sesión, el modo oscuro y las citas siguen ahí. Cierre y agradecimiento.
-
-## 6. Antes de grabar
-
-- Instala el APK limpio (desinstala el anterior) para que la base de datos empiece vacía.
-- Concede el permiso de ubicación y de cámara cuando los pida.
-- Haz un ensayo completo del flujo: crear, editar, eliminar, cambiar de rol y volver a abrir la app.
+- *¿Qué pasa si dos teléfonos editan la misma cita?* El servidor manda; el cliente solo edita pendientes y el técnico
+  solo cambia el estado (trigger `citas_preparar`).
+- *¿Cómo evitan duplicar una cita si se corta internet a mitad del envío?* Los ids son UUID creados en el teléfono y el
+  insert es idempotente: un duplicado (23505) se toma como ya enviado.
+- *¿Dónde se guarda la sesión sin internet?* Supabase la guarda en el teléfono; al abrir se lee sin red.
+- *¿Por qué la clave anon puede estar en la app?* Es pública; la seguridad real son las políticas RLS.
+- *¿Qué es la cola (outbox)?* Una tabla SQLite con una fila por cita y la acción pendiente; se vacía al confirmarse.
+- *¿Cómo se resuelve "crear y eliminar sin conexión"?* Se anulan entre sí y no se envía nada.

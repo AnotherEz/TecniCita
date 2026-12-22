@@ -1,12 +1,49 @@
-import 'package:flutter/foundation.dart';
+import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
+
+import '../datos/fuente_remota.dart';
 import '../datos/repositorio_citas.dart';
+import '../datos/repositorio_cola.dart';
 import '../modelos/cita.dart';
 import '../modelos/tipos.dart';
 import '../modelos/usuario.dart';
+import '../servicios/preferencias.dart';
+import '../servicios/sincronizador.dart';
+
+/// Resultado de reservar una cita.
+enum ResultadoCrear {
+  /// Guardada y ya confirmada por el servidor.
+  enviada,
+
+  /// Guardada en el teléfono; se enviará cuando haya conexión.
+  guardadaSinConexion,
+
+  /// El servidor la rechazó: el técnico ya tiene otra cita a esa hora.
+  horarioOcupado,
+
+  /// El servidor la rechazó por otro motivo.
+  rechazada,
+}
 
 class CitasProveedor extends ChangeNotifier {
-  final RepositorioCitas _repositorio = const RepositorioCitas();
+  CitasProveedor(
+    this._repositorio,
+    this._cola,
+    this._sincronizador,
+    this._remota,
+    this._preferencias,
+  ) {
+    _sincronizador.version.addListener(cargar);
+  }
+
+  final RepositorioCitas _repositorio;
+  final RepositorioCola _cola;
+  final Sincronizador _sincronizador;
+  final FuenteRemota _remota;
+  final Preferencias _preferencias;
+  static const Uuid _uuid = Uuid();
 
   Usuario? _usuario;
   List<Cita> _todas = [];
@@ -23,10 +60,7 @@ class CitasProveedor extends ChangeNotifier {
   String? get error => _error;
 
   void usarUsuario(Usuario? usuario) {
-    final mismoNombre = _usuario?.nombre == usuario?.nombre;
-    final mismoRol = _usuario?.rol == usuario?.rol;
-    final mismoTecnico = _usuario?.tecnicoId == usuario?.tecnicoId;
-    if (mismoNombre && mismoRol && mismoTecnico) {
+    if (_usuario?.id == usuario?.id) {
       return;
     }
     _usuario = usuario;
@@ -44,15 +78,14 @@ class CitasProveedor extends ChangeNotifier {
     if (usuario == null) {
       return;
     }
-    _cargando = true;
+    _cargando = _todas.isEmpty;
     _error = null;
     notifyListeners();
     try {
-      if (usuario.esCliente) {
-        _todas = await _repositorio.listar(clienteNombre: usuario.nombre);
-      } else {
-        _todas = await _repositorio.listar(tecnicoId: usuario.tecnicoId);
-      }
+      _todas = await _repositorio.listarDe(
+        usuarioId: usuario.id,
+        esCliente: usuario.esCliente,
+      );
     } catch (e) {
       _error = 'No se pudieron leer las citas guardadas.';
     }
@@ -92,7 +125,7 @@ class CitasProveedor extends ChangeNotifier {
     return _todas.where((cita) => cita.estado == estado).length;
   }
 
-  Cita? buscarPorId(int id) {
+  Cita? buscarPorId(String id) {
     for (final cita in _todas) {
       if (cita.id == id) {
         return cita;
@@ -120,23 +153,121 @@ class CitasProveedor extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> crear(Cita cita) async {
-    await _repositorio.insertar(cita);
+  /// Reserva una cita: se guarda en SQLite al instante y se encola para el
+  /// servidor. Si hay red se espera la respuesta para avisar de conflictos.
+  Future<ResultadoCrear> crear({
+    required String tecnicoId,
+    required TipoServicio servicio,
+    required String descripcion,
+    required DateTime fechaHora,
+    required double latitud,
+    required double longitud,
+    required String direccion,
+    String? fotoRuta,
+  }) async {
+    final usuario = _usuario!;
+    final cita = Cita(
+      id: _uuid.v4(),
+      clienteId: usuario.id,
+      clienteNombre: usuario.nombre,
+      tecnicoId: tecnicoId,
+      servicio: servicio,
+      descripcion: descripcion,
+      fechaHora: fechaHora,
+      estado: EstadoCita.pendiente,
+      fotoRuta: fotoRuta,
+      latitud: latitud,
+      longitud: longitud,
+      direccion: direccion,
+      actualizadaEn: DateTime.now(),
+      pendiente: true,
+    );
+    await _repositorio.guardar(cita);
+    await _cola.encolar(cita.id, AccionCola.crear);
     await cargar();
+    await _sincronizador.alCambiarLocal();
+    await _esperarEnvio();
+
+    final guardada = await _repositorio.obtener(cita.id);
+    if (guardada == null) {
+      await cargar();
+      return _sincronizador.descartadaPorHorario(cita.id)
+          ? ResultadoCrear.horarioOcupado
+          : ResultadoCrear.rechazada;
+    }
+    if (guardada.pendiente) {
+      return _sincronizador.estado == EstadoSync.error
+          ? ResultadoCrear.rechazada
+          : ResultadoCrear.guardadaSinConexion;
+    }
+    return ResultadoCrear.enviada;
   }
 
   Future<void> actualizar(Cita cita) async {
-    await _repositorio.actualizar(cita);
+    final modificada = cita.copiarCon(
+      actualizadaEn: DateTime.now(),
+      pendiente: true,
+    );
+    await _repositorio.guardar(modificada);
+    await _cola.encolar(cita.id, AccionCola.actualizar);
     await cargar();
+    await _sincronizador.alCambiarLocal();
   }
 
   Future<void> cambiarEstado(Cita cita, EstadoCita estado) async {
     await actualizar(cita.copiarCon(estado: estado));
   }
 
-  Future<void> eliminar(int id) async {
+  Future<void> eliminar(String id) async {
     await _repositorio.eliminar(id);
+    await _cola.encolar(id, AccionCola.eliminar);
     await cargar();
+    await _sincronizador.alCambiarLocal();
+  }
+
+  bool estaCalificada(String citaId) {
+    return _preferencias.leerCalificadas().contains(citaId);
+  }
+
+  /// La reseña necesita conexión: es una acción puntual que sube al servidor
+  /// y recalcula la calificación del técnico.
+  Future<void> calificar(
+    Cita cita, {
+    required int puntaje,
+    required String comentario,
+  }) async {
+    try {
+      await _remota.crearResena(
+        citaId: cita.id,
+        clienteId: cita.clienteId,
+        tecnicoId: cita.tecnicoId,
+        puntaje: puntaje,
+        comentario: comentario,
+      );
+    } on ErrorRemoto catch (e) {
+      final repetida =
+          e.mensaje.contains('duplicate') || e.mensaje.contains('resenas_pkey');
+      if (!repetida) {
+        rethrow;
+      }
+    }
+    await _preferencias.marcarCalificada(cita.id);
+    notifyListeners();
+    unawaited(_sincronizador.sincronizar());
+  }
+
+  Future<void> _esperarEnvio() async {
+    try {
+      await _sincronizador.sincronizar().timeout(const Duration(seconds: 12));
+    } catch (_) {
+      // Si tarda demasiado se queda en cola y sigue en segundo plano.
+    }
+  }
+
+  @override
+  void dispose() {
+    _sincronizador.version.removeListener(cargar);
+    super.dispose();
   }
 
   bool _mismoDia(DateTime a, DateTime b) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -9,6 +11,7 @@ import 'nucleo/tema.dart';
 import 'proveedores/borrador_proveedor.dart';
 import 'proveedores/sesion_proveedor.dart';
 import 'proveedores/tema_proveedor.dart';
+import 'servicios/sincronizador.dart';
 
 class AppTecniCita extends StatefulWidget {
   const AppTecniCita({super.key});
@@ -31,6 +34,10 @@ class _AppTecniCitaState extends State<AppTecniCita>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     context.read<BorradorProveedor>().alCambiarCiclo(state);
+    if (state == AppLifecycleState.resumed) {
+      // Al volver a primer plano (p. ej. tras desbloquear) se pone al día.
+      unawaited(context.read<Sincronizador>().sincronizar());
+    }
   }
 
   @override

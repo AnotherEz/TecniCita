@@ -25,8 +25,8 @@ import '../widgets/presionable.dart';
 class PantallaFormulario extends StatefulWidget {
   const PantallaFormulario({super.key, this.citaId, this.tecnicoInicial});
 
-  final int? citaId;
-  final int? tecnicoInicial;
+  final String? citaId;
+  final String? tecnicoInicial;
 
   @override
   State<PantallaFormulario> createState() => _PantallaFormularioState();
@@ -42,9 +42,10 @@ class _PantallaFormularioState extends State<PantallaFormulario> {
   bool _guardando = false;
   Cita? _original;
   TipoServicio _servicio = TipoServicio.electricidad;
-  int? _tecnicoId;
+  String? _tecnicoId;
   DateTime? _fecha;
   String? _fotoRuta;
+  String? _fotoUrl;
   double _latitud = 0;
   double _longitud = 0;
   bool _ubicacionReal = false;
@@ -82,6 +83,7 @@ class _PantallaFormularioState extends State<PantallaFormulario> {
     _tecnicoId = cita.tecnicoId;
     _fecha = cita.fechaHora;
     _fotoRuta = cita.fotoRuta;
+    _fotoUrl = cita.fotoUrl;
     _latitud = cita.latitud;
     _longitud = cita.longitud;
     _descripcion.text = cita.descripcion;
@@ -133,6 +135,7 @@ class _PantallaFormularioState extends State<PantallaFormulario> {
       _descripcion.clear();
       _direccion.clear();
       _fotoRuta = null;
+      _fotoUrl = null;
       _fecha = null;
       _tecnicoId = null;
     });
@@ -232,7 +235,10 @@ class _PantallaFormularioState extends State<PantallaFormulario> {
       if (!mounted) {
         return;
       }
-      setState(() => _fotoRuta = destino);
+      setState(() {
+        _fotoRuta = destino;
+        _fotoUrl = null;
+      });
       _reportarBorrador();
     } catch (_) {
       if (!mounted) {
@@ -291,29 +297,70 @@ class _PantallaFormularioState extends State<PantallaFormulario> {
             direccion: _direccion.text.trim(),
             fechaHora: _fecha,
             fotoRuta: _fotoRuta,
-            quitarFoto: _fotoRuta == null,
+            quitarFoto: _fotoRuta == null && _fotoUrl == null,
             latitud: _latitud,
             longitud: _longitud,
           ),
         );
         mensaje = 'Cita actualizada';
       } else {
-        await citas.crear(
-          Cita(
-            clienteNombre: usuario.nombre,
-            tecnicoId: _tecnicoId!,
-            servicio: _servicio,
-            descripcion: _descripcion.text.trim(),
-            fechaHora: _fecha!,
-            estado: EstadoCita.pendiente,
-            fotoRuta: _fotoRuta,
-            latitud: _latitud,
-            longitud: _longitud,
-            direccion: _direccion.text.trim(),
-          ),
+        final resultado = await citas.crear(
+          tecnicoId: _tecnicoId!,
+          servicio: _servicio,
+          descripcion: _descripcion.text.trim(),
+          fechaHora: _fecha!,
+          latitud: _latitud,
+          longitud: _longitud,
+          direccion: _direccion.text.trim(),
+          fotoRuta: _fotoRuta,
         );
+        if (resultado == ResultadoCrear.horarioOcupado) {
+          if (!mounted) {
+            return;
+          }
+          setState(() => _guardando = false);
+          await showDialog<void>(
+            context: context,
+            builder: (contexto) => AlertDialog(
+              icon: const Icon(Icons.event_busy_rounded),
+              title: const Text('Horario no disponible'),
+              content: const Text(
+                'Ese técnico ya tiene otra cita a esa hora. '
+                'Elige otra hora u otro técnico.',
+              ),
+              actions: [
+                FilledButton(
+                  onPressed: () => Navigator.pop(contexto),
+                  child: const Text('Entendido'),
+                ),
+              ],
+            ),
+          );
+          return;
+        }
+        if (resultado == ResultadoCrear.rechazada) {
+          // El servidor la descartó por un motivo que no es el horario: se
+          // conserva el formulario para que pueda corregir y reintentar.
+          setState(() => _guardando = false);
+          mensajero.showSnackBar(
+            const SnackBar(
+              content: Text(
+                'El servidor no aceptó la cita. Revisa los datos e intenta '
+                'otra vez.',
+              ),
+            ),
+          );
+          return;
+        }
         await borradores.descartar();
-        mensaje = 'Cita agendada';
+        switch (resultado) {
+          case ResultadoCrear.enviada:
+            mensaje = 'Cita agendada y sincronizada';
+          case ResultadoCrear.guardadaSinConexion:
+            mensaje = 'Cita guardada. Se enviará cuando haya conexión';
+          default:
+            mensaje = 'Cita guardada en tu teléfono';
+        }
       }
       navegador.pop();
       mensajero.showSnackBar(SnackBar(content: Text(mensaje)));
@@ -393,7 +440,7 @@ class _PantallaFormularioState extends State<PantallaFormulario> {
                 ],
               ),
               const SizedBox(height: 20),
-              DropdownButtonFormField<int>(
+              DropdownButtonFormField<String>(
                 key: ValueKey('tec_${_servicio.index}_$_tecnicoId'),
                 initialValue: _tecnicoId,
                 isExpanded: true,
@@ -403,7 +450,7 @@ class _PantallaFormularioState extends State<PantallaFormulario> {
                 ),
                 items: [
                   for (final cercano in cercanos)
-                    DropdownMenuItem<int>(
+                    DropdownMenuItem<String>(
                       value: cercano.tecnico.id,
                       child: Text(
                         '${cercano.tecnico.nombre} · ${Distancia.formatear(cercano.distanciaKm)}',
@@ -506,17 +553,20 @@ class _PantallaFormularioState extends State<PantallaFormulario> {
                 style: texto.titleSmall?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 10),
-              if (_fotoRuta != null) ...[
+              if (_fotoRuta != null || _fotoUrl != null) ...[
                 Stack(
                   children: [
-                    FotoCita(ruta: _fotoRuta!, alto: 200),
+                    FotoCita(ruta: _fotoRuta, url: _fotoUrl, alto: 200),
                     Positioned(
                       top: 8,
                       right: 8,
                       child: IconButton.filledTonal(
                         tooltip: 'Quitar foto',
                         onPressed: () {
-                          setState(() => _fotoRuta = null);
+                          setState(() {
+                            _fotoRuta = null;
+                            _fotoUrl = null;
+                          });
                           _reportarBorrador();
                         },
                         icon: const Icon(Icons.close_rounded),
@@ -571,7 +621,7 @@ class _PantallaFormularioState extends State<PantallaFormulario> {
   }
 
   String _textoBotonFoto() {
-    if (_fotoRuta == null) {
+    if (_fotoRuta == null && _fotoUrl == null) {
       return 'Agregar foto';
     }
     return 'Cambiar foto';

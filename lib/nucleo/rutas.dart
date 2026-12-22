@@ -68,9 +68,7 @@ class Rutas {
           path: '/citas/nueva',
           parentNavigatorKey: _claveRaiz,
           builder: (context, estado) {
-            final tecnico = int.tryParse(
-              estado.uri.queryParameters['tecnico'] ?? '',
-            );
+            final tecnico = estado.uri.queryParameters['tecnico'];
             return PantallaFormulario(tecnicoInicial: tecnico);
           },
         ),
@@ -78,7 +76,7 @@ class Rutas {
           path: '/citas/:id',
           parentNavigatorKey: _claveRaiz,
           builder: (context, estado) {
-            final id = int.parse(estado.pathParameters['id']!);
+            final id = estado.pathParameters['id']!;
             return PantallaDetalle(citaId: id);
           },
         ),
@@ -86,7 +84,7 @@ class Rutas {
           path: '/citas/:id/editar',
           parentNavigatorKey: _claveRaiz,
           builder: (context, estado) {
-            final id = int.parse(estado.pathParameters['id']!);
+            final id = estado.pathParameters['id']!;
             return PantallaFormulario(citaId: id);
           },
         ),

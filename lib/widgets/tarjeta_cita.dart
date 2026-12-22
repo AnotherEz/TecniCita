@@ -85,6 +85,15 @@ class TarjetaCita extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     ChipEstado(estado: cita.estado),
+                    if (cita.pendiente)
+                      Tooltip(
+                        message: 'Pendiente de sincronizar',
+                        child: Icon(
+                          Icons.cloud_upload_outlined,
+                          size: 18,
+                          color: esquema.tertiary,
+                        ),
+                      ),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

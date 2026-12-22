@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../modelos/cita.dart';
 import '../modelos/tipos.dart';
@@ -12,12 +13,13 @@ import '../proveedores/tecnicos_proveedor.dart';
 import '../widgets/chip_estado.dart';
 import '../widgets/estado_vacio.dart';
 import '../widgets/foto_cita.dart';
+import '../widgets/mapa_cita.dart';
 import '../widgets/presionable.dart';
 
 class PantallaDetalle extends StatelessWidget {
   const PantallaDetalle({super.key, required this.citaId});
 
-  final int citaId;
+  final String citaId;
 
   Future<void> _cambiarEstado(
     BuildContext context,
@@ -40,7 +42,7 @@ class PantallaDetalle extends StatelessWidget {
       builder: (contexto) => AlertDialog(
         title: const Text('¿Eliminar esta cita?'),
         content: const Text(
-          'Se borrará de este dispositivo y no se puede deshacer.',
+          'Se borrará de tu cuenta y de todos tus dispositivos. No se puede deshacer.',
         ),
         actions: [
           TextButton(
@@ -62,7 +64,7 @@ class PantallaDetalle extends StatelessWidget {
     if (confirmado != true) {
       return;
     }
-    await citas.eliminar(cita.id!);
+    await citas.eliminar(cita.id);
     navegador.pop();
     mensajero.showSnackBar(const SnackBar(content: Text('Cita eliminada')));
   }
@@ -130,8 +132,12 @@ class PantallaDetalle extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 20),
-            if (cita.fotoRuta != null) ...[
-              FotoCita(ruta: cita.fotoRuta!, alto: 220),
+            if (cita.pendiente) ...[
+              const _AvisoPendiente(),
+              const SizedBox(height: 16),
+            ],
+            if (cita.tieneFoto) ...[
+              FotoCita(ruta: cita.fotoRuta, url: cita.fotoUrl, alto: 220),
               const SizedBox(height: 20),
             ],
             Card(
@@ -168,6 +174,8 @@ class PantallaDetalle extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
+            MapaCita(latitud: cita.latitud, longitud: cita.longitud),
+            const SizedBox(height: 16),
             Text(
               'Descripción del desperfecto',
               style: texto.titleSmall?.copyWith(fontWeight: FontWeight.w800),
@@ -175,11 +183,58 @@ class PantallaDetalle extends StatelessWidget {
             const SizedBox(height: 8),
             Text(cita.descripcion, style: texto.bodyLarge),
             const SizedBox(height: 28),
-            ..._acciones(context, cita, usuario.esCliente),
+            ..._acciones(context, cita, usuario.esCliente, tecnico?.telefono),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _llamar(String telefono) async {
+    final limpio = telefono.replaceAll(RegExp(r'[^0-9+]'), '');
+    await launchUrl(Uri(scheme: 'tel', path: limpio));
+  }
+
+  Future<void> _abrirRuta(double latitud, double longitud) async {
+    final destino = Uri.parse('geo:$latitud,$longitud?q=$latitud,$longitud');
+    if (!await launchUrl(destino)) {
+      await launchUrl(
+        Uri.parse(
+          'https://www.google.com/maps/dir/?api=1&destination=$latitud,$longitud',
+        ),
+        mode: LaunchMode.externalApplication,
+      );
+    }
+  }
+
+  Future<void> _calificar(BuildContext context, Cita cita) async {
+    final citas = context.read<CitasProveedor>();
+    final mensajero = ScaffoldMessenger.of(context);
+    final resultado = await showDialog<(int, String)>(
+      context: context,
+      builder: (_) => const _DialogoCalificar(),
+    );
+    if (resultado == null) {
+      return;
+    }
+    try {
+      await citas.calificar(
+        cita,
+        puntaje: resultado.$1,
+        comentario: resultado.$2,
+      );
+      mensajero.showSnackBar(
+        const SnackBar(content: Text('¡Gracias por calificar!')),
+      );
+    } catch (_) {
+      mensajero.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Necesitas conexión para calificar. Intenta más tarde.',
+          ),
+        ),
+      );
+    }
   }
 
   String _textoTecnico(String? nombre, String? telefono) {
@@ -189,11 +244,48 @@ class PantallaDetalle extends StatelessWidget {
     return '$nombre · $telefono';
   }
 
-  List<Widget> _acciones(BuildContext context, Cita cita, bool esCliente) {
+  List<Widget> _acciones(
+    BuildContext context,
+    Cita cita,
+    bool esCliente,
+    String? telefonoTecnico,
+  ) {
     final esquema = Theme.of(context).colorScheme;
     final acciones = <Widget>[];
 
+    if (telefonoTecnico != null && telefonoTecnico.isNotEmpty) {
+      acciones.add(
+        OutlinedButton.icon(
+          onPressed: () => _llamar(telefonoTecnico),
+          icon: const Icon(Icons.call_rounded),
+          label: Text(esCliente ? 'Llamar al técnico' : 'Llamar'),
+        ),
+      );
+      acciones.add(const SizedBox(height: 12));
+    }
+    acciones.add(
+      OutlinedButton.icon(
+        onPressed: () => _abrirRuta(cita.latitud, cita.longitud),
+        icon: const Icon(Icons.directions_rounded),
+        label: const Text('Cómo llegar'),
+      ),
+    );
+    acciones.add(const SizedBox(height: 12));
+
     if (esCliente) {
+      if (cita.estado == EstadoCita.completada &&
+          !context.read<CitasProveedor>().estaCalificada(cita.id)) {
+        acciones.add(
+          Presionable(
+            child: FilledButton.icon(
+              onPressed: () => _calificar(context, cita),
+              icon: const Icon(Icons.star_rounded),
+              label: const Text('Calificar al técnico'),
+            ),
+          ),
+        );
+        acciones.add(const SizedBox(height: 12));
+      }
       if (cita.estado == EstadoCita.pendiente) {
         acciones.add(
           Presionable(
@@ -231,7 +323,7 @@ class PantallaDetalle extends StatelessWidget {
           ),
           onPressed: () => _eliminar(context, cita),
           icon: const Icon(Icons.delete_outline_rounded),
-          label: const Text('Eliminar del dispositivo'),
+          label: const Text('Eliminar cita'),
         ),
       );
       return acciones;
@@ -321,6 +413,101 @@ class _Dato extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AvisoPendiente extends StatelessWidget {
+  const _AvisoPendiente();
+
+  @override
+  Widget build(BuildContext context) {
+    final esquema = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: esquema.tertiaryContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.cloud_upload_outlined, color: esquema.onTertiaryContainer),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Guardada en tu teléfono. Se sincronizará cuando haya conexión.',
+              style: TextStyle(color: esquema.onTertiaryContainer),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DialogoCalificar extends StatefulWidget {
+  const _DialogoCalificar();
+
+  @override
+  State<_DialogoCalificar> createState() => _DialogoCalificarState();
+}
+
+class _DialogoCalificarState extends State<_DialogoCalificar> {
+  int _puntaje = 5;
+  final _comentario = TextEditingController();
+
+  @override
+  void dispose() {
+    _comentario.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Califica el servicio'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 1; i <= 5; i++)
+                IconButton(
+                  tooltip: '$i',
+                  onPressed: () => setState(() => _puntaje = i),
+                  icon: Icon(
+                    i <= _puntaje
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
+                    color: const Color(0xFFF59E0B),
+                    size: 34,
+                  ),
+                ),
+            ],
+          ),
+          TextField(
+            controller: _comentario,
+            maxLength: 140,
+            minLines: 2,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Comentario (opcional)',
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Ahora no'),
+        ),
+        FilledButton(
+          onPressed: () =>
+              Navigator.pop(context, (_puntaje, _comentario.text.trim())),
+          child: const Text('Enviar'),
         ),
       ],
     );

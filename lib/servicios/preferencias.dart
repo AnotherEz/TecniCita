@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../modelos/tipos.dart';
 import '../modelos/usuario.dart';
 
 class Preferencias {
@@ -12,11 +11,11 @@ class Preferencias {
   final SharedPreferences _prefs;
 
   static const String _claveModo = 'modo_tema';
-  static const String _claveNombre = 'sesion_nombre';
-  static const String _claveRol = 'sesion_rol';
-  static const String _claveTecnico = 'sesion_tecnico_id';
   static const String _claveBorrador = 'borrador_cita';
   static const String _clavePausa = 'ultima_pausa';
+  static const String _claveCalificadas = 'citas_calificadas';
+  static const String _claveSupabaseUrl = 'supabase_url';
+  static const String _claveSupabaseClave = 'supabase_clave';
 
   static Future<Preferencias> abrir() async {
     final prefs = await SharedPreferences.getInstance();
@@ -33,35 +32,6 @@ class Preferencias {
 
   Future<void> guardarModo(ThemeMode modo) async {
     await _prefs.setInt(_claveModo, modo.index);
-  }
-
-  Usuario? leerSesion() {
-    final nombre = _prefs.getString(_claveNombre);
-    final rol = _prefs.getInt(_claveRol);
-    if (nombre == null || rol == null) {
-      return null;
-    }
-    return Usuario(
-      nombre: nombre,
-      rol: RolUsuario.values[rol],
-      tecnicoId: _prefs.getInt(_claveTecnico),
-    );
-  }
-
-  Future<void> guardarSesion(Usuario usuario) async {
-    await _prefs.setString(_claveNombre, usuario.nombre);
-    await _prefs.setInt(_claveRol, usuario.rol.index);
-    if (usuario.tecnicoId != null) {
-      await _prefs.setInt(_claveTecnico, usuario.tecnicoId!);
-    } else {
-      await _prefs.remove(_claveTecnico);
-    }
-  }
-
-  Future<void> borrarSesion() async {
-    await _prefs.remove(_claveNombre);
-    await _prefs.remove(_claveRol);
-    await _prefs.remove(_claveTecnico);
   }
 
   BorradorCita? leerBorrador() {
@@ -95,5 +65,32 @@ class Preferencias {
 
   Future<void> guardarUltimaPausa(DateTime momento) async {
     await _prefs.setInt(_clavePausa, momento.millisecondsSinceEpoch);
+  }
+
+  /// Ids de citas que este usuario ya calificó (para no ofrecerlo de nuevo).
+  Set<String> leerCalificadas() {
+    return (_prefs.getStringList(_claveCalificadas) ?? const <String>[])
+        .toSet();
+  }
+
+  Future<void> marcarCalificada(String citaId) async {
+    final actuales = leerCalificadas()..add(citaId);
+    await _prefs.setStringList(_claveCalificadas, actuales.toList());
+  }
+
+  /// Conexión a Supabase escrita en el propio teléfono (si el APK se compiló
+  /// sin las claves).
+  (String, String)? leerSupabase() {
+    final url = _prefs.getString(_claveSupabaseUrl);
+    final clave = _prefs.getString(_claveSupabaseClave);
+    if (url == null || clave == null) {
+      return null;
+    }
+    return (url, clave);
+  }
+
+  Future<void> guardarSupabase(String url, String clave) async {
+    await _prefs.setString(_claveSupabaseUrl, url);
+    await _prefs.setString(_claveSupabaseClave, clave);
   }
 }

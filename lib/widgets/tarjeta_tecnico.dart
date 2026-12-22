@@ -98,7 +98,9 @@ class TarjetaTecnico extends StatelessWidget {
                           ),
                           const SizedBox(width: 2),
                           Text(
-                            tecnico.calificacion.toStringAsFixed(1),
+                            tecnico.esNuevo
+                                ? 'Nuevo'
+                                : tecnico.calificacion.toStringAsFixed(1),
                             style: texto.bodySmall?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
