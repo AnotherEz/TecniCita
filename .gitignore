@@ -59,3 +59,8 @@ app.*.map.json
 # APK de depuración (se genera al compilar; el APK final va en entrega/ y en Releases)
 /app-debug.apk
 /app-*.apk
+
+# Material de entrega y del video (se guarda aparte, no en el repositorio)
+/entrega/
+/docs/
+/video/

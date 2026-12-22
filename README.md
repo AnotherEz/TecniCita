@@ -13,7 +13,7 @@
 | Madrid Guerrero, Marco Javier |
 | Castillo Garcia, Eduardo Francisco |
 
-🎥 Video: _(pendiente: enlace de YouTube)_ · 📦 APK firmado: [`entrega/TecniCita.apk`](entrega/TecniCita.apk)
+🎥 Video: _(pendiente: enlace de YouTube)_ · 📦 APK firmado: [sección Releases](https://github.com/AnotherEz/TecniCita/releases)
 
 ---
 
@@ -129,7 +129,7 @@ Realtime, Storage) · `geolocator` · `image_picker` · `flutter_map` (OpenStree
 Flutter 3.x, Android SDK (API 24+) y una cuenta gratuita de [Supabase](https://supabase.com).
 
 ### Paso 1 · Preparar Supabase (una sola vez)
-Guía detallada en [`docs/SUPABASE.md`](docs/SUPABASE.md). En resumen:
+En resumen:
 1. Crea un proyecto en Supabase.
 2. En **SQL Editor**, ejecuta `supabase/schema.sql` y, opcionalmente, `supabase/seed_demo.sql` (7 técnicos de prueba).
 3. En **Authentication → Providers → Email**, desactiva *Confirm email* para que el registro entre directo.
@@ -165,10 +165,7 @@ flutter analyze
 lib/            código de la app (capas descritas arriba)
 test/           pruebas unitarias y de sincronización (con un servidor falso en memoria)
 supabase/       schema.sql (tablas, RLS, triggers, Realtime, Storage) y seed_demo.sql
-docs/           guía de Supabase y guion del video
 capturas/       imágenes de la app usadas en este README
-entrega/        APK firmado listo para instalar
-video/          material para generar el video de sustentación
 android/        proyecto Android
 ```
 
@@ -184,8 +181,13 @@ android/        proyecto Android
 - **Dispositivo físico (Samsung Galaxy S23, Android):** inicio de sesión, ubicación por GPS, cámara real, cita con foto
   que llega a Supabase y que el técnico ve en su cuenta, y cita creada en modo avión que queda guardada en el teléfono
   con el aviso de cambios pendientes.
-- **Guion de prueba manual con dos dispositivos** (para el video): ver [`docs/SUPABASE.md`](docs/SUPABASE.md),
-  sección "Probar la sincronización entre dispositivos".
+- **Prueba manual con dos dispositivos:**
+  1. Instala el APK en dos teléfonos: en uno crea una cuenta *Cliente* y en el otro entra como técnico
+     (por ejemplo `carlos@tecnicita.pe`, si cargaste `seed_demo.sql`).
+  2. El cliente agenda una cita con ese técnico: aparece en segundos en el teléfono del técnico, con notificación.
+  3. El técnico la confirma: el cliente ve el cambio y recibe la notificación.
+  4. Modo avión: actívalo en el cliente y agenda otra cita (queda pendiente de sincronizar); al desactivarlo, la cita
+     se envía sola.
 
 ## 8. Mejoras futuras
 
