@@ -28,12 +28,15 @@ class PantallaAjustes extends StatelessWidget {
       builder: (contexto) => AlertDialog(
         title: const Text('¿Cerrar sesión?'),
         content: Text(
-          pendientes > 0
-              ? 'Tienes $pendientes cambio(s) que aún no se enviaron por falta de '
-                    'conexión. Si cierras sesión ahora se perderán.'
-              : 'Tus citas están a salvo en tu cuenta. Volverán a aparecer '
-                    'cuando inicies sesión.',
-        ),
+        pendientes > 0
+            ? 'Tienes $pendientes '
+                '${pendientes == 1 ? 'cambio pendiente' : 'cambios pendientes'} '
+                'sin sincronizar por falta de conexión. Si cierras sesión '
+                'ahora, se perderán.'
+            : 'Tus citas están guardadas en tu cuenta y volverán a '
+                'aparecer cuando inicies sesión.',
+      ),
+
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(contexto, false),
